@@ -21,14 +21,44 @@ has health and Prometheus endpoints so it runs well in Kubernetes.
 
 ## Installation
 
+### PyPI
+
+tinyurls is on [PyPI](https://pypi.org/project/tinyurls/).
+
 ```bash
 pip install tinyurls
+```
+
+Or install it as a standalone command with [pipx](https://pipx.pypa.io/) or [uv](https://docs.astral.sh/uv/):
+
+```bash
+pipx install tinyurls
+uv tool install tinyurls
 ```
 
 For PostgreSQL support:
 
 ```bash
 pip install "tinyurls[postgres]"
+```
+
+### Docker Hub
+
+The image is on [Docker Hub](https://hub.docker.com/r/rangertaha/tinyurls) for linux/amd64 and linux/arm64.
+
+```bash
+docker pull rangertaha/tinyurls
+docker run -p 8888:8888 -v tinyurls:/data rangertaha/tinyurls
+```
+
+Tags follow the releases: `latest`, `0.1` and `0.1.1`. See [Docker](#docker) for settings.
+
+### From source
+
+```bash
+git clone https://github.com/rangertaha/tinyurls.git
+cd tinyurls
+pip install .
 ```
 
 ## Usage
@@ -86,12 +116,22 @@ TINYURLS_DATABASE=postgresql+psycopg://user:pass@localhost/tinyurls tinyurls
 
 ## Docker
 
+The image stores the SQLite database in the `/data` volume and listens on port
+8888. It runs as a non-root user and has a health check on `/healthz`.
+
+Use PostgreSQL instead of SQLite:
+
 ```bash
-docker run -p 8888:8888 -v tinyurls:/data rangertaha/tinyurls
+docker run -p 8888:8888 \
+  -e TINYURLS_DATABASE=postgresql+psycopg://user:pass@db/tinyurls \
+  rangertaha/tinyurls
 ```
 
-The image stores the SQLite database in the `/data` volume. Set
-`TINYURLS_DATABASE` to use PostgreSQL instead.
+Use another port:
+
+```bash
+docker run -p 9999:9999 -e TINYURLS_PORT=9999 rangertaha/tinyurls
+```
 
 ## Development
 
