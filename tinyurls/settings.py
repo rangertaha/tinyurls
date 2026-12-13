@@ -1,27 +1,9 @@
-#!/usr/bin/env python
-# -*- coding: utf-8 -*-
+"""Default settings. Each one can be set with an environment variable."""
 
-"""Default Settings
+import os
 
-"""
+HTTP_PORT = int(os.environ.get("TINYURLS_PORT", "8888"))
 
+DATABASE = os.environ.get("TINYURLS_DATABASE", "sqlite:///db.sqlite3")
 
-HTTP_PORT = 8888
-
-LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'handlers': {
-        'console': {
-            'class': 'logging.StreamHandler',
-        },
-    },
-    'loggers': {
-        'main': {
-            'handlers': ['console'],
-            'level': 'DEBUG',
-        },
-    },
-}
-
-DATABASE = 'sqlite:///db.sqlite3'
+LOG_LEVEL = os.environ.get("TINYURLS_LOG_LEVEL", "INFO")

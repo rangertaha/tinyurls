@@ -1,59 +1,109 @@
 # tinyurls
 
+[![CI](https://github.com/rangertaha/tinyurls/actions/workflows/ci.yml/badge.svg)](https://github.com/rangertaha/tinyurls/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/tinyurls)](https://pypi.org/project/tinyurls/)
+
 URL shortening service to be used in a microservices environment.
 
-This service does the following:
-1. Takes a long url and stores an md5 key and the url in a database table. 
-The md5 key is used to lookup the long url. This step returns a short link 
-with md5.
-2. Takes a short link and redirects you to the long link.
+It takes a long url and gives back a short link, and the short link redirects
+to the long url. It's built with Tornado and SQLAlchemy, logs to stdout, and
+has health and Prometheus endpoints so it runs well in Kubernetes.
 
+* Stores urls in SQLite by default, or PostgreSQL (any SQLAlchemy database url)
+* `/healthz` for liveness and readiness checks
+* `/metrics` for Prometheus
+* Settings from command line options or environment variables
 
+## Requirements
 
-
+* Python 3.12+
+* [PostgreSQL](https://www.postgresql.org/) (optional)
 
 ## Installation
-Clone code
+
 ```bash
-git clone git@github.com:rangertaha/tinyurls.git
-```
-Use virtual environment
-```bash
-virtualenv env
-source env/bin/activate
-
-```
-Change into tinyurls directory and install
-```
-cd tinyurls
-python setup.py install 
-
-or
-
 pip install tinyurls
-
 ```
 
-## Execute
+For PostgreSQL support:
+
+```bash
+pip install "tinyurls[postgres]"
+```
+
+## Usage
+
 ```bash
 tinyurls -h
-usage: tinyurls [-h] [-p PORT] [-d DATABASE]
+usage: tinyurls [-h] [-p PORT] [-d DATABASE] [--xheaders] [-V]
 
-optional arguments:
+URL shortening service to be used in a microservices environment.
+
+options:
   -h, --help            show this help message and exit
-  -p PORT, --port PORT  Port used for this service
-  -d DATABASE, --database DATABASE Database to use
-
-
-tinyurls -p 9999
-
+  -p, --port PORT       Port used for this service
+  -d, --database DATABASE
+                        Database url (SQLAlchemy format)
+  --xheaders            Trust X-Forwarded-* headers (when running behind a
+                        proxy)
+  -V, --version         show program's version number and exit
 ```
 
-In a new terminal post the link to shorten
+Start the service:
+
 ```bash
-curl -X POST -H "Content-Type: text/plain" --data "https://www.google.com/search?q=tornado+logging+to+ELK&rlz=1C5CHFA_enUS752US752&oq=tornado+logging+to+ELK&aqs=chrome..69i57.9210j1j4&sourceid=chrome&ie=UTF-8" http://127.0.0.1:9999
-http://127.0.0.1:9999/Mg==
+tinyurls -p 9999
 ```
 
-In the browser go to `http://127.0.0.1:9999/Mg==`
+In a new terminal post the link to shorten:
 
+```bash
+curl -X POST -H "Content-Type: text/plain" --data "https://github.com/rangertaha/tinyurls" http://127.0.0.1:9999
+http://127.0.0.1:9999/MQ==
+```
+
+In the browser go to `http://127.0.0.1:9999/MQ==`, or delete the link with:
+
+```bash
+curl -X DELETE http://127.0.0.1:9999/MQ==
+```
+
+## Configuration
+
+Command line options override these environment variables.
+
+| Variable             | Default                | Description                         |
+|----------------------|------------------------|-------------------------------------|
+| `TINYURLS_PORT`      | `8888`                 | Port used for this service          |
+| `TINYURLS_DATABASE`  | `sqlite:///db.sqlite3` | Database url (SQLAlchemy format)    |
+| `TINYURLS_LOG_LEVEL` | `INFO`                 | Log level                           |
+
+PostgreSQL example:
+
+```bash
+TINYURLS_DATABASE=postgresql+psycopg://user:pass@localhost/tinyurls tinyurls
+```
+
+## Docker
+
+```bash
+docker run -p 8888:8888 -v tinyurls:/data rangertaha/tinyurls
+```
+
+The image stores the SQLite database in the `/data` volume. Set
+`TINYURLS_DATABASE` to use PostgreSQL instead.
+
+## Development
+
+```bash
+uv sync --group dev
+uv run pytest
+uvx ruff check .
+```
+
+## TODO
+
+* Authentication for deleting links. Right now anyone who knows a short link
+  can delete it, so keep the service on an internal network.
+* Shorter keys than base64 of the record id
+* Expiring links

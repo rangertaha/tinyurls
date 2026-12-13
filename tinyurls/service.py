@@ -1,178 +1,159 @@
-#!/usr/bin/env python
-# -*- coding: utf-8 -*-
+"""URL shortening service to be used in a microservices environment."""
 
-"""URL shortening service to be used in a microservices environment.
-
-"""
-
-# Standard
-import base64
-import hashlib
-import logging
-import logging.config
-import logging.handlers
 import argparse
+import logging
 
-# Third party
-import validators
-import tornado.web
 import tornado.ioloop
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+import tornado.web
+import validators
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    CollectorRegistry,
+    Counter,
+    generate_latest,
+)
+from sqlalchemy.orm import Session, sessionmaker
 
-# Local
-from .settings import *
-from .models import URL, Base
+from . import __version__
+from .models import URL, decode_key, get_engine
+from .settings import DATABASE, HTTP_PORT, LOG_LEVEL
 
-# Logging
-logging.config.dictConfig(LOGGING)
-logger = logging.getLogger(__name__)
-
-# Cli arguments to override default settings.
-parser = argparse.ArgumentParser()
-parser.add_argument('-p', '--port', help='Port used for this service',
-                    type=int, default=HTTP_PORT)
-
-parser.add_argument('-d', '--database', help='Database to use',
-                    type=str, default=DATABASE)
-
-# TODO: Added Fluend to the settigs
-# parser.add_argument('--logging-host', help='Fluentd service host to log to',
-#                     type=str)
-# parser.add_argument('--logging-port', help='Fluentd service port to log to',
-#                     type=str)
-args = parser.parse_args()
+logger = logging.getLogger("tinyurls")
 
 
-class InvalidUrlException(tornado.web.HTTPError):
-    pass
+class Metrics:
+    """Prometheus counters, kept in their own registry per app."""
+
+    def __init__(self) -> None:
+        self.registry = CollectorRegistry()
+        self.created = Counter(
+            "tinyurls_created", "Short urls created", registry=self.registry
+        )
+        self.redirects = Counter(
+            "tinyurls_redirects", "Redirects to long urls", registry=self.registry
+        )
+        self.not_found = Counter(
+            "tinyurls_not_found", "Lookups for unknown keys", registry=self.registry
+        )
+        self.invalid = Counter(
+            "tinyurls_invalid", "Rejected invalid urls", registry=self.registry
+        )
 
 
-class PrometheusHandler(tornado.web.RequestHandler):
-    """Microservice instrumentation endpoint with Prometheus
-    If this service is part of a microservices architecture it would need
-    an instrumentation endpoint. See http://microservices.io for
-    architecture info
-    """
-
-    def get(self):
-        # TODO: Export metrics
-        pass
+class MetricsHandler(tornado.web.RequestHandler):
+    def get(self) -> None:
+        metrics: Metrics = self.settings["metrics"]
+        self.set_header("Content-Type", CONTENT_TYPE_LATEST)
+        self.write(generate_latest(metrics.registry))
 
 
-class BaseHandler(tornado.web.RequestHandler):
-    def prepare(self):
-        """Preparing database connection"""
-        self.engine = create_engine(args.database)
-        # Bind the engine to the metadata of the Base class so that the
-        # declaratives can be accessed through a DBSession instance
-        Base.metadata.bind = self.engine
+class HealthHandler(tornado.web.RequestHandler):
+    def get(self) -> None:
+        self.write({"status": "ok", "version": __version__})
 
-        DBSession = sessionmaker(bind=self.engine)
-        self.session = DBSession()
 
-    def valid(self, url):
-        """Validating the url prior to saving in the DB.
+class ShortHandler(tornado.web.RequestHandler):
+    """Creates short urls, redirects to long urls and deletes them."""
 
-        :param url: String
-        :return: Boolean
-        """
-        if validators.url(url):
-            return True
-        return False
+    session: Session
 
-    def create(self, url):
-        """Retrieves or creates URL records
+    def prepare(self) -> None:
+        self.session = self.settings["sessions"]()
+        self.metrics: Metrics = self.settings["metrics"]
 
-        :param url: Long url
-        :return: url record from the database
-        """
+    def on_finish(self) -> None:
+        self.session.close()
+
+    def lookup(self, key: str) -> URL | None:
+        id = decode_key(key)
+        if id is None:
+            return None
+        return self.session.get(URL, id)
+
+    def short_url(self, record: URL) -> str:
+        return f"{self.request.protocol}://{self.request.host}/{record.key()}"
+
+    def get(self, key: str) -> None:
+        """Redirects to the long url, or shows how to use the service."""
+        if not key:
+            self.write(
+                'curl -X POST -H "Content-Type: text/plain" --data '
+                f'"http://www.example.com/a-long-url" '
+                f"{self.request.protocol}://{self.request.host}\n"
+            )
+            return
+
+        record = self.lookup(key)
+        if record is None:
+            self.metrics.not_found.inc()
+            raise tornado.web.HTTPError(404, reason="Not Found")
+        self.metrics.redirects.inc()
+        self.redirect(record.url)
+
+    def post(self, key: str) -> None:
+        """Creates a short url for the long url in the request body."""
+        url = self.request.body.decode("utf-8", errors="replace").strip()
+        if not validators.url(url):
+            self.metrics.invalid.inc()
+            raise tornado.web.HTTPError(400, reason="Invalid URL")
+
         record = self.session.query(URL).filter(URL.url == url).first()
-        if not record:
-            # Create record in DB
+        if record is None:
             record = URL(url=url)
             self.session.add(record)
             self.session.commit()
+            self.metrics.created.inc()
+            logger.info("created %s for %s", record.key(), url)
+        self.write(self.short_url(record))
 
-        return record
-
-    def retrieve(self, key):
-        """Retrieves a record from the DB
-
-        :param key: key
-        :return: url record from the database
-        """
-        id = int(base64.b64decode(key))
-        return self.session.query(URL).filter(URL.id == id).first()
-
-    def remove(self, key):
-        """Deletes a record from the DB
-
-        :param key: key
-        :return: url record from the database
-        """
-        id = int(base64.b64decode(key))
-        record = self.session.query(URL).filter(URL.id == id).first()
-        if record:
-            # Delete record from DB
-            self.session.delete(record)
-            self.session.commit()
-            return True
-        return False
+    def delete(self, key: str) -> None:
+        """Deletes a short url."""
+        record = self.lookup(key)
+        if record is None:
+            raise tornado.web.HTTPError(404, reason="Not Found")
+        self.session.delete(record)
+        self.session.commit()
+        logger.info("deleted %s", key)
+        self.write("Successfully deleted url")
 
 
-class ShortHandler(BaseHandler):
-    """Endpoint handler for creating short urls and redirecting."""
-
-    def delete(self, key):
-        """Deletes url record"""
-        if self.remove(key):
-            self.write('Successfully deleted url')
-        else:
-            raise InvalidUrlException(reason='Not Found', status_code=404)
-
-    def post(self, *pargs):
-        """Creates a short url from a long url."""
-        if self.valid(self.request.body.decode("utf-8")):
-            record = self.create(self.request.body)
-            url = '{}://{}/{}'.format(self.request.protocol,
-                                      self.request.host,
-                                      record.key())
-            self.write(url)
-        else:
-            raise InvalidUrlException(reason='Invalid URL', status_code=400)
-
-    def get(self, key):
-        """Retrieve and redirect to long url in DB.
-
-        :param url: Short url
-        :return: Redirects or response message.
-        """
-        if key:
-            # Get the url record from the urls table
-            record = self.retrieve(key)
-            if record:
-                self.redirect(record.url)
-            else:
-                raise InvalidUrlException(reason='Not Found', status_code=404)
-
-        else:
-            self.write('curl -X POST -H "Content-Type: text/plain" --data '
-                       '"http://www.example.com/this-is-the-longest-url-in'
-                       '-the-world" {}://{}'.format(self.request.protocol,
-                                                    self.request.host))
+def make_app(database: str = DATABASE) -> tornado.web.Application:
+    engine = get_engine(database)
+    return tornado.web.Application(
+        [
+            (r"/metrics", MetricsHandler),
+            (r"/healthz", HealthHandler),
+            (r"/(.*)", ShortHandler),
+        ],
+        sessions=sessionmaker(bind=engine),
+        metrics=Metrics(),
+    )
 
 
-def service():
-    svc = tornado.web.Application([
-        # Instrumentation endpoint
-        # (r"/metric", PrometheusHandler),
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="tinyurls", description=__doc__)
+    parser.add_argument(
+        "-p", "--port", type=int, default=HTTP_PORT, help="Port used for this service"
+    )
+    parser.add_argument(
+        "-d", "--database", default=DATABASE, help="Database url (SQLAlchemy format)"
+    )
+    parser.add_argument(
+        "--xheaders",
+        action="store_true",
+        help="Trust X-Forwarded-* headers (when running behind a proxy)",
+    )
+    parser.add_argument("-V", "--version", action="version", version=__version__)
+    args = parser.parse_args(argv)
 
-        (r"/(.*)", ShortHandler),
-    ])
-    svc.listen(args.port)
+    logging.basicConfig(
+        level=LOG_LEVEL, format="%(asctime)s %(levelname)s %(name)s %(message)s"
+    )
+    app = make_app(args.database)
+    app.listen(args.port, xheaders=args.xheaders)
+    logger.info("tinyurls %s listening on port %d", __version__, args.port)
     tornado.ioloop.IOLoop.current().start()
 
 
 if __name__ == "__main__":
-    service()
+    main()
