@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tinyurls"
+version = "0.1.0"
+description = "URL shortening service to be used in a microservices environment."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [{ name = "Rangertaha", email = "rangertaha@gmail.com" }]
+keywords = ["url-shortener", "tornado", "microservice"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Framework :: Tornado",
+    "Topic :: Internet :: WWW/HTTP :: HTTP Servers",
+]
+dependencies = [
+    "tornado>=6.5,<7",
+    "SQLAlchemy>=2.0,<3",
+    "validators>=0.35,<1",
+    "prometheus-client>=0.21,<1",
+]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.2,<4"]
+
+[project.scripts]
+tinyurls = "tinyurls.service:main"
+
+[project.urls]
+Homepage = "https://github.com/rangertaha/tinyurls"
+Repository = "https://github.com/rangertaha/tinyurls"
+Changelog = "https://github.com/rangertaha/tinyurls/blob/master/CHANGELOG.md"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-cov>=6",
+    "mypy>=1.14",
+]
+
+[tool.setuptools]
+packages = ["tinyurls"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+files = ["tinyurls"]
+python_version = "3.12"
+ignore_missing_imports = true

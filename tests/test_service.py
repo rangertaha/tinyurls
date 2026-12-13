@@ -1,0 +1,75 @@
+import pytest
+from tornado.testing import AsyncHTTPTestCase
+
+from tinyurls.models import decode_key, encode_key
+from tinyurls.service import main, make_app
+
+LONG = "https://www.example.com/search?q=tornado+logging&source=test"
+
+
+class ServiceTest(AsyncHTTPTestCase):
+    def get_app(self):
+        return make_app("sqlite://")
+
+    def shorten(self, url=LONG):
+        return self.fetch("/", method="POST", body=url)
+
+    def test_usage(self):
+        res = self.fetch("/")
+        assert res.code == 200
+        assert b"curl -X POST" in res.body
+
+    def test_create_and_redirect(self):
+        res = self.shorten()
+        assert res.code == 200
+        short = res.body.decode()
+        key = short.rsplit("/", 1)[1]
+        assert key == encode_key(1)
+
+        res = self.fetch(f"/{key}", follow_redirects=False)
+        assert res.code == 302
+        assert res.headers["Location"] == LONG
+
+    def test_same_url_same_key(self):
+        assert self.shorten().body == self.shorten().body
+
+    def test_invalid_url(self):
+        assert self.shorten("not a url").code == 400
+
+    def test_unknown_and_bad_keys(self):
+        assert self.fetch(f"/{encode_key(99)}").code == 404
+        assert self.fetch("/!!notbase64").code == 404
+        assert self.fetch("/YWJj").code == 404  # valid base64, not a number
+
+    def test_delete(self):
+        key = self.shorten().body.decode().rsplit("/", 1)[1]
+        assert self.fetch(f"/{key}", method="DELETE").code == 200
+        assert self.fetch(f"/{key}", follow_redirects=False).code == 404
+        assert self.fetch(f"/{key}", method="DELETE").code == 404
+
+    def test_health(self):
+        res = self.fetch("/healthz")
+        assert res.code == 200
+        assert b'"status": "ok"' in res.body
+
+    def test_metrics(self):
+        self.shorten()
+        res = self.fetch("/metrics")
+        assert res.code == 200
+        assert b"tinyurls_created_total 1.0" in res.body
+
+
+def test_key_round_trip():
+    for id in (1, 42, 123456789):
+        assert decode_key(encode_key(id)) == id
+
+
+def test_old_keys_still_work():
+    # Keys made by the 0.0.x releases.
+    assert decode_key("Mg==") == 2
+
+
+def test_version_flag(capsys):
+    with pytest.raises(SystemExit):
+        main(["--version"])
+    assert capsys.readouterr().out.strip()
