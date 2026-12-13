@@ -1,6 +1,12 @@
 # Changelog
 
-## [0.1.0] - unreleased
+## [0.1.1] - 2026-12-13
+
+### Fixed
+- Removed the invalid `Framework :: Tornado` classifier that stopped the
+  0.1.0 upload to PyPI. 0.1.0 was only published as a Docker image.
+
+## [0.1.0] - 2026-12-13
 
 ### Added
 - `/healthz` endpoint for liveness and readiness checks.

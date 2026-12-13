@@ -19,7 +19,8 @@ jobs:
           python-version: '3.12'
 
       - run: |
-          pip install build twine
+          pip install build twine validate-pyproject[all]
+          validate-pyproject pyproject.toml
           python -m build
 
       - name: Check tag matches version
