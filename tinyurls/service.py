@@ -126,6 +126,11 @@ class ShortHandler(tornado.web.RequestHandler):
 
 
 def make_app(database: str = DATABASE) -> tornado.web.Application:
+    """Creates the Tornado application, and the tables if they don't exist.
+
+    Args:
+        database: SQLAlchemy database url.
+    """
     engine = get_engine(database)
     return tornado.web.Application(
         [
@@ -140,6 +145,7 @@ def make_app(database: str = DATABASE) -> tornado.web.Application:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Command line entry point. Starts the service and blocks."""
     parser = argparse.ArgumentParser(prog="tinyurls", description=__doc__)
     parser.add_argument(
         "-p", "--port", type=int, default=HTTP_PORT, help="Port used for this service"
