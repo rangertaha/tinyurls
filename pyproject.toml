@@ -1,6 +1,6 @@
 [build-system]
-requires = ["setuptools>=77"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
 
 [project]
 name = "tinyurls"
@@ -12,21 +12,28 @@ license = "MIT"
 authors = [{ name = "Rangertaha", email = "rangertaha@gmail.com" }]
 keywords = ["url-shortener", "tornado", "microservice"]
 classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3 :: Only",
     "Topic :: Internet :: WWW/HTTP :: HTTP Servers",
+    "Typing :: Typed",
 ]
 dependencies = [
-    "tornado>=6.5,<7",
-    "SQLAlchemy>=2.0,<3",
-    "validators>=0.35,<1",
-    "prometheus-client>=0.21,<1",
+    "tornado>=6.6,<7",
+    "SQLAlchemy>=2.1,<3",
+    "validators>=0.36,<1",
+    "prometheus-client>=0.26,<1",
 ]
 
 [project.optional-dependencies]
-postgres = ["psycopg[binary]>=3.2,<4"]
+postgres = ["psycopg[binary]>=3.3,<4"]
 
 [project.scripts]
 tinyurls = "tinyurls.service:main"
@@ -38,13 +45,15 @@ Changelog = "https://github.com/rangertaha/tinyurls/blob/master/CHANGELOG.md"
 
 [dependency-groups]
 dev = [
-    "pytest>=8",
-    "pytest-cov>=6",
-    "mypy>=1.14",
+    "pytest>=9.2",
+    "pytest-cov>=7.1",
+    "mypy>=2.4",
+    "ruff>=0.17",
+    "pip-audit>=2.10",
 ]
 
-[tool.setuptools]
-packages = ["tinyurls"]
+[tool.hatch.build.targets.sdist]
+include = ["tinyurls", "tests", "CHANGELOG.md"]
 
 [tool.ruff]
 target-version = "py312"
@@ -59,4 +68,4 @@ testpaths = ["tests"]
 [tool.mypy]
 files = ["tinyurls"]
 python_version = "3.12"
-ignore_missing_imports = true
+strict = true
