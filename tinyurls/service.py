@@ -15,7 +15,7 @@ from prometheus_client import (
 from sqlalchemy.orm import Session, sessionmaker
 
 from . import __version__
-from .models import URL, decode_key, get_engine
+from .models import MAX_URL_LENGTH, URL, decode_key, get_engine
 from .settings import DATABASE, HTTP_PORT, LOG_LEVEL
 
 logger = logging.getLogger("tinyurls")
@@ -95,7 +95,7 @@ class ShortHandler(tornado.web.RequestHandler):
     def post(self, key: str) -> None:
         """Creates a short url for the long url in the request body."""
         url = self.request.body.decode("utf-8", errors="replace").strip()
-        if not validators.url(url):
+        if len(url) > MAX_URL_LENGTH or not validators.url(url):
             self.metrics.invalid.inc()
             raise tornado.web.HTTPError(400, reason="Invalid URL")
 
