@@ -53,6 +53,11 @@ class ServiceTest(AsyncHTTPTestCase):
         assert self.fetch(f"/{key}", follow_redirects=False).code == 404
         assert self.fetch(f"/{key}", method="DELETE").code == 404
 
+    def test_unsupported_method(self):
+        with self.assertNoLogs("tornado.application", level="ERROR"):
+            res = self.fetch("/", method="PROPFIND", allow_nonstandard_methods=True)
+        assert res.code == 405
+
     def test_health(self):
         res = self.fetch("/healthz")
         assert res.code == 200

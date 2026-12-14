@@ -57,7 +57,9 @@ class ShortHandler(tornado.web.RequestHandler):
 
     session: Session
 
-    def prepare(self) -> None:
+    def initialize(self) -> None:
+        # Not in prepare(): Tornado skips prepare() for unsupported methods
+        # but still calls on_finish().
         self.session = self.settings["sessions"]()
         self.metrics: Metrics = self.settings["metrics"]
 
