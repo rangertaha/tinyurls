@@ -34,12 +34,18 @@ dependencies = [
 
 [project.optional-dependencies]
 postgres = ["psycopg[binary]>=3.3,<4"]
+docs = [
+    "sphinx>=9,<10",
+    "furo>=2025.12.19",
+    "myst-parser>=5,<6",
+]
 
 [project.scripts]
 tinyurls = "tinyurls.service:main"
 
 [project.urls]
 Homepage = "https://github.com/rangertaha/tinyurls"
+Documentation = "https://rangertaha.github.io/tinyurls/"
 Repository = "https://github.com/rangertaha/tinyurls"
 Changelog = "https://github.com/rangertaha/tinyurls/blob/master/CHANGELOG.md"
 
@@ -53,7 +59,8 @@ dev = [
 ]
 
 [tool.hatch.build.targets.sdist]
-include = ["tinyurls", "tests", "CHANGELOG.md"]
+include = ["tinyurls", "tests", "docs", "CHANGELOG.md"]
+exclude = ["docs/_build"]
 
 [tool.ruff]
 target-version = "py312"
