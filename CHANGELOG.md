@@ -1,5 +1,30 @@
 # Changelog
 
+All notable changes to this project are documented here. The format is based
+on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
+uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-13
+
+### Added
+- `HEAD` requests on short links, so link checkers and `curl -I` work.
+- Documentation site at https://rangertaha.github.io/tinyurls/.
+
+### Changed
+- Requires Tornado 6.6 and SQLAlchemy 2.1. Built with hatchling.
+- The Docker image uses Python 3.14.
+
+### Fixed
+- A short key that decoded to a number too big for the database returned a
+  500 error instead of 404.
+- Keys like base64 of `01` or `1_0` resolved to existing links, so one link
+  had more than one key.
+- Requests with unsupported HTTP methods logged an `AttributeError`.
+- Urls longer than 4000 characters returned a 500 error on PostgreSQL. They
+  get a 400 now.
+
 ## [0.1.1] - 2026-12-13
 
 ### Fixed

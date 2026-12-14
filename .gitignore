@@ -104,3 +104,10 @@ venv.bak/
 .mypy_cache/
 
 .idea/
+# Coverage badge data built in CI
+coverage.json
+
+# Plans
+plans/
+PLAN.md
+*.plan.md

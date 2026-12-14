@@ -1,7 +1,13 @@
 # tinyurls
 
 [![CI](https://github.com/rangertaha/tinyurls/actions/workflows/ci.yml/badge.svg)](https://github.com/rangertaha/tinyurls/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https://rangertaha.github.io/tinyurls/coverage.json)](https://github.com/rangertaha/tinyurls/actions/workflows/pages.yml)
 [![PyPI](https://img.shields.io/pypi/v/tinyurls)](https://pypi.org/project/tinyurls/)
+[![Python](https://img.shields.io/pypi/pyversions/tinyurls)](https://pypi.org/project/tinyurls/)
+[![Docs](https://img.shields.io/badge/docs-github.io-blue)](https://rangertaha.github.io/tinyurls/)
+[![License](https://img.shields.io/github/license/rangertaha/tinyurls)](LICENSE)
+[![Docker pulls](https://img.shields.io/docker/pulls/rangertaha/tinyurls)](https://hub.docker.com/r/rangertaha/tinyurls)
+[![Docker version](https://img.shields.io/docker/v/rangertaha/tinyurls?sort=semver&label=docker)](https://hub.docker.com/r/rangertaha/tinyurls)
 
 URL shortening service to be used in a microservices environment.
 
@@ -13,6 +19,8 @@ has health and Prometheus endpoints so it runs well in Kubernetes.
 * `/healthz` for liveness and readiness checks
 * `/metrics` for Prometheus
 * Settings from command line options or environment variables
+
+Documentation: https://rangertaha.github.io/tinyurls/
 
 ## Requirements
 
@@ -51,7 +59,7 @@ docker pull rangertaha/tinyurls
 docker run -p 8888:8888 -v tinyurls:/data rangertaha/tinyurls
 ```
 
-Tags follow the releases: `latest`, `0.1` and `0.1.1`. See [Docker](#docker) for settings.
+Tags follow the releases, for example `latest`, `0.2` and `0.2.0`. See [Docker](#docker) for settings.
 
 ### From source
 
@@ -92,7 +100,8 @@ curl -X POST -H "Content-Type: text/plain" --data "https://github.com/rangertaha
 http://127.0.0.1:9999/MQ==
 ```
 
-In the browser go to `http://127.0.0.1:9999/MQ==`, or delete the link with:
+In the browser go to `http://127.0.0.1:9999/MQ==`, or check where it goes with
+`curl -I http://127.0.0.1:9999/MQ==`. Delete the link with:
 
 ```bash
 curl -X DELETE http://127.0.0.1:9999/MQ==
@@ -133,13 +142,19 @@ Use another port:
 docker run -p 9999:9999 -e TINYURLS_PORT=9999 rangertaha/tinyurls
 ```
 
+The service also has `/healthz` and `/metrics` endpoints. See the
+[usage docs](https://rangertaha.github.io/tinyurls/usage.html) for all of them.
+
 ## Development
 
 ```bash
-uv sync --group dev
+uv sync --group dev --extra docs
 uv run pytest
-uvx ruff check .
+uv run ruff check .
+uv run mypy
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full set of checks.
 
 ## TODO
 
