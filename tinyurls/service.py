@@ -133,6 +133,7 @@ def make_app(database: str = DATABASE) -> tornado.web.Application:
             (r"/healthz", HealthHandler),
             (r"/(.*)", ShortHandler),
         ],
+        engine=engine,
         sessions=sessionmaker(bind=engine),
         metrics=Metrics(),
     )

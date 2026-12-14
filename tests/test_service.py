@@ -1,8 +1,15 @@
 import base64
+import importlib
+from importlib.metadata import version
+from unittest import mock
 
 import pytest
+import tornado.ioloop
+import tornado.web
 from tornado.testing import AsyncHTTPTestCase
 
+import tinyurls
+from tinyurls import settings
 from tinyurls.models import MAX_ID, MAX_URL_LENGTH, decode_key, encode_key
 from tinyurls.service import main, make_app
 
@@ -12,6 +19,10 @@ LONG = "https://www.example.com/search?q=tornado+logging&source=test"
 class ServiceTest(AsyncHTTPTestCase):
     def get_app(self):
         return make_app("sqlite://")
+
+    def tearDown(self):
+        self._app.settings["engine"].dispose()
+        super().tearDown()
 
     def shorten(self, url=LONG):
         return self.fetch("/", method="POST", body=url)
@@ -108,4 +119,39 @@ def test_old_keys_still_work():
 def test_version_flag(capsys):
     with pytest.raises(SystemExit):
         main(["--version"])
-    assert capsys.readouterr().out.strip()
+    assert capsys.readouterr().out.strip() == tinyurls.__version__
+
+
+def test_version_matches_metadata():
+    assert tinyurls.__version__ == version("tinyurls")
+
+
+def test_main_starts_server(monkeypatch, tmp_path):
+    listened = {}
+
+    def listen(self, port, **kwargs):
+        listened.update(port=port, **kwargs)
+        self.settings["engine"].dispose()
+
+    monkeypatch.setattr(tornado.web.Application, "listen", listen)
+    loop = mock.Mock()
+    monkeypatch.setattr(tornado.ioloop.IOLoop, "current", lambda: loop)
+    database = f"sqlite:///{tmp_path / 'test.db'}"
+    main(["-p", "9999", "-d", database, "--xheaders"])
+    assert listened == {"port": 9999, "xheaders": True}
+    loop.start.assert_called_once()
+    assert (tmp_path / "test.db").exists()
+
+
+def test_settings_from_environment(monkeypatch):
+    monkeypatch.setenv("TINYURLS_PORT", "9000")
+    monkeypatch.setenv("TINYURLS_DATABASE", "sqlite://")
+    monkeypatch.setenv("TINYURLS_LOG_LEVEL", "DEBUG")
+    try:
+        importlib.reload(settings)
+        assert settings.HTTP_PORT == 9000
+        assert settings.DATABASE == "sqlite://"
+        assert settings.LOG_LEVEL == "DEBUG"
+    finally:
+        monkeypatch.undo()
+        importlib.reload(settings)
