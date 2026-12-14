@@ -89,8 +89,14 @@ class ShortHandler(tornado.web.RequestHandler):
         if record is None:
             self.metrics.not_found.inc()
             raise tornado.web.HTTPError(404, reason="Not Found")
-        self.metrics.redirects.inc()
+        if self.request.method == "GET":
+            self.metrics.redirects.inc()
         self.redirect(record.url)
+
+    def head(self, key: str) -> None:
+        """Same as GET, for link checkers and `curl -I`. Not counted as a
+        redirect in the metrics."""
+        self.get(key)
 
     def post(self, key: str) -> None:
         """Creates a short url for the long url in the request body."""

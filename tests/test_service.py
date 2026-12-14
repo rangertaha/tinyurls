@@ -32,6 +32,14 @@ class ServiceTest(AsyncHTTPTestCase):
         assert res.code == 302
         assert res.headers["Location"] == LONG
 
+    def test_head(self):
+        key = self.shorten().body.decode().rsplit("/", 1)[1]
+        res = self.fetch(f"/{key}", method="HEAD", follow_redirects=False)
+        assert res.code == 302
+        assert res.headers["Location"] == LONG
+        assert self.fetch(f"/{encode_key(99)}", method="HEAD").code == 404
+        assert b"tinyurls_redirects_total 0.0" in self.fetch("/metrics").body
+
     def test_same_url_same_key(self):
         assert self.shorten().body == self.shorten().body
 
