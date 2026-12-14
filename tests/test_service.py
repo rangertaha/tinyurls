@@ -1,7 +1,9 @@
+import base64
+
 import pytest
 from tornado.testing import AsyncHTTPTestCase
 
-from tinyurls.models import decode_key, encode_key
+from tinyurls.models import MAX_ID, decode_key, encode_key
 from tinyurls.service import main, make_app
 
 LONG = "https://www.example.com/search?q=tornado+logging&source=test"
@@ -40,6 +42,10 @@ class ServiceTest(AsyncHTTPTestCase):
         assert self.fetch(f"/{encode_key(99)}").code == 404
         assert self.fetch("/!!notbase64").code == 404
         assert self.fetch("/YWJj").code == 404  # valid base64, not a number
+        # Ids over the column's range make the database driver raise.
+        too_big = base64.b64encode(b"9" * 20).decode()
+        assert self.fetch(f"/{too_big}").code == 404
+        assert self.fetch(f"/{too_big}", method="DELETE").code == 404
 
     def test_delete(self):
         key = self.shorten().body.decode().rsplit("/", 1)[1]
@@ -62,6 +68,16 @@ class ServiceTest(AsyncHTTPTestCase):
 def test_key_round_trip():
     for id in (1, 42, 123456789):
         assert decode_key(encode_key(id)) == id
+
+
+def test_max_id():
+    assert decode_key(encode_key(MAX_ID)) == MAX_ID
+    assert decode_key(encode_key(MAX_ID + 1)) is None
+
+
+def test_non_canonical_keys():
+    for raw in (b"01", b" 1", b"1 ", b"1_0", b"+1", b"-1", b"0", b""):
+        assert decode_key(base64.b64encode(raw).decode()) is None
 
 
 def test_old_keys_still_work():
