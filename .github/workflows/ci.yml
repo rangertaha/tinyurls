@@ -70,6 +70,24 @@ jobs:
           uvx pip-audit -r requirements.txt --require-hashes --disable-pip --strict
 
 
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build image
+        run: docker build -t tinyurls .
+
+      - name: Check the image starts
+        run: |
+          docker run -d --name tinyurls -p 8888:8888 tinyurls
+          for i in $(seq 1 15); do
+            curl -sf http://127.0.0.1:8888/healthz && exit 0
+            sleep 2
+          done
+          docker logs tinyurls
+          exit 1
+
   docs:
     runs-on: ubuntu-latest
     steps:
