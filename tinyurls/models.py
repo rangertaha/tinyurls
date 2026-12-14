@@ -11,6 +11,8 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 # Ids are assigned from 1, so no real record is above it.
 MAX_ID = 2**31 - 1
 
+MAX_URL_LENGTH = 4000
+
 
 class Base(DeclarativeBase):
     pass
@@ -20,7 +22,7 @@ class URL(Base):
     __tablename__ = "urls"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    url: Mapped[str] = mapped_column(String(4000), index=True)
+    url: Mapped[str] = mapped_column(String(MAX_URL_LENGTH), index=True)
 
     def key(self) -> str:
         return encode_key(self.id)

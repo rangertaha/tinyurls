@@ -3,7 +3,7 @@ import base64
 import pytest
 from tornado.testing import AsyncHTTPTestCase
 
-from tinyurls.models import MAX_ID, decode_key, encode_key
+from tinyurls.models import MAX_ID, MAX_URL_LENGTH, decode_key, encode_key
 from tinyurls.service import main, make_app
 
 LONG = "https://www.example.com/search?q=tornado+logging&source=test"
@@ -37,6 +37,13 @@ class ServiceTest(AsyncHTTPTestCase):
 
     def test_invalid_url(self):
         assert self.shorten("not a url").code == 400
+
+    def test_url_too_long(self):
+        # PostgreSQL rejects values longer than the column with an error.
+        url = "https://www.example.com/" + "a" * MAX_URL_LENGTH
+        assert self.shorten(url).code == 400
+        url = "https://www.example.com/" + "a" * (MAX_URL_LENGTH - 24)
+        assert self.shorten(url).code == 200
 
     def test_unknown_and_bad_keys(self):
         assert self.fetch(f"/{encode_key(99)}").code == 404
