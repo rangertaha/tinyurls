@@ -6,6 +6,9 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- A Makefile for local development. Run `make` to list targets or `make check` to run the CI checks locally.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added
